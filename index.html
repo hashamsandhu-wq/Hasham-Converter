@@ -16,4 +16,15 @@ let ready=false;
 (async()=>{ try{ await ffmpeg.load(); ready=true; document.getElementById('status').innerText='Engine Ready Hai - Ab File Select Karo'; }catch(e){ document.getElementById('status').innerText='Error: Dobara Reload Karo'; } })();
 async function convert(){
   const f=document.getElementById('file').files[0];
-  if(!f) return alert('Pehle file
+    if(!f) return alert('Pehle file select karo');
+  if(!ready) return alert('Engine abhi load ho raha hai, 30 sec wait karo');
+  document.getElementById('status').innerText='Convert ho raha hai... Wait karo';
+  const name='input.'+f.name.split('.').pop();
+  ffmpeg.FS('writeFile', name, await fetchFile(f));
+  await ffmpeg.run('-i', name, '-c:v','libx264','-c:a','aac','output.mp4');
+  const data=ffmpeg.FS('readFile','output.mp4');
+  const url=URL.createObjectURL(new Blob([data.buffer],{type:'video/mp4'}));
+  const a=document.getElementById('dl'); a.href=url; a.download='converted.mp4'; a.style.display='block';
+  document.getElementById('status').innerText='Ho gaya! Neeche Download dabao';
+}
+</script></body></html>
