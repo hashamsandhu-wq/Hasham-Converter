@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hasham Converter - Free Video Converter</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#0f172a;color:#fff;min-height:100vh;padding:20px}
+.box{max-width:600px;margin:0 auto;background:#1e293b;padding:25px;border-radius:20px;text-align:center}
+h1{font-size:28px} h1 span{color:#22c55e}
+p{color:#94a3b8;margin:10px 0 20px}
+.drop{border:2px dashed #22c55e;border-radius:15px;padding:30px;cursor:pointer;background:#0f172a}
+.drop input{display:none}
+select,button{width:100%;padding:14px;border-radius:10px;border:none;margin-top:12px;font-size:16px;font-weight:bold}
+select{background:#334155;color:#fff}
+button{background:#22c55e;color:#000;cursor:pointer}
+button:disabled{background:#475569;color:#999}
+#status{margin-top:15px;color:#facc15}
+video{width:100%;margin-top:15px;border-radius:10px;display:none}
+a#dl{display:none;background:#fff;color:#000;padding:14px;border-radius:10px;margin-top:12px;text-decoration:none;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>Hasham <span>Converter</span></h1>
+<p>100% Free • Fast • No Watermark • Private - File kabhi server pe nahi jati</p>
+<div class="drop" onclick="document.getElementById('file').click()">
+<div style="font-size:40px">📁</div>
+<b id="fname">Video Select Karo</b><br><small>MP4, MOV, MKV, WebM, AVI</small>
+<input type="file" id="file" accept="video/*,audio/*">
+</div>
+<select id="format">
+<option value="mp4">Convert to MP4</option>
+<option value="webm">Convert to WebM</option>
+<option value="mp3">Convert to MP3 (Audio Only)</option>
+<option value="gif">Convert to GIF</option>
+</select>
+<button id="btn" onclick="convert()">CONVERT NOW 🚀</button>
+<div id="status">File select karo phir Convert dabao</div>
+<video id="prev" controls></video>
+<a id="dl" download>⬇ DOWNLOAD CONVERTED FILE</a>
+<p style="font-size:12px;margin-top:20px">Made by Hasham ❤️</p>
+</div>
+<script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.0/dist/umd/ffmpeg.js"></script>
+<script>
+let fileEl=document.getElementById('file');
+fileEl.onchange=()=>{let f=fileEl.files[0];document.getElementById('fname').innerText=f.name;document.getElementById('status').innerText='Ready: '+f.name;document.getElementById('prev').src=URL.createObjectURL(f);document.getElementById('prev').style.display='block';}
+async function convert(){
+let f=fileEl.files[0];if(!f){alert('Pehle video select karo');return;}
+let fmt=document.getElementById('format').value;
+let btn=document.getElementById('btn');btn.disabled=true;btn.innerText='Converting... Please Wait...';
+document.getElementById('status').innerText='Loading Converter... 1-2 min lag sakta hai';
+try{
+const {createFFmpeg,fetchFile}=FFmpeg;let ffmpeg=createFFmpeg({log:true});
+await ffmpeg.load();document.getElementById('status').innerText='Converting...';
+let inName='input.'+f.name.split('.').pop();let outName='hasham-converted.'+fmt;
+ffmpeg.FS('writeFile',inName,await fetchFile(f));
+if(fmt==='mp3') await ffmpeg.run('-i',inName,'-vn','-q:a','2',outName);
+else if(fmt==='gif') await ffmpeg.run('-i',inName,'-vf','fps=10,scale=480:-1',outName);
+else if(fmt==='webm') await ffmpeg.run('-i',inName,'-c:v','libvpx-vp9','-c:a','libopus',outName);
+else await ffmpeg.run('-i',inName,'-c:v','libx264','-c:a','aac',outName);
+let data=ffmpeg.FS('readFile',outName);let blob=new Blob([data.buffer],{type:fmt==='mp3'?'audio/mpeg':'video/'+fmt});
+let url=URL.createObjectURL(blob);let dl=document.getElementById('dl');dl.href=url;dl.download=outName;dl.style.display='block';dl.innerText='⬇ DOWNLOAD '+outName.toUpperCase();
+document.getElementById('status').innerText='Ho Gaya! ✅ Download Karo';btn.innerText='CONVERT AGAIN';
+}catch(e){document.getElementById('status').innerText='Error: Dobara try karo, choti file se try karo';console.log(e);}
+btn.disabled=false;
+}
+</script>
+</body>
+</html>
