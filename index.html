@@ -1,78 +1,92 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#22c55e">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Hasham Converter - Free Video Converter</title>
+<title>Hasham Converter</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
-body{background:#0f172a;color:#fff;min-height:100vh;padding:20px}
-.box{max-width:600px;margin:0 auto;background:#1e293b;padding:25px;border-radius:20px;text-align:center}
-h1{font-size:28px} h1 span{color:#22c55e}
-p{color:#94a3b8;margin:10px 0 20px}
-.drop{border:2px dashed #22c55e;border-radius:15px;padding:30px;cursor:pointer;background:#0f172a}
-.drop input{display:none}
-select,button{width:100%;padding:14px;border-radius:10px;border:none;margin-top:12px;font-size:16px;font-weight:bold}
-select{background:#334155;color:#fff}
-button{background:#22c55e;color:#000;cursor:pointer}
-button:disabled{background:#475569;color:#999}
-#status{margin-top:15px;color:#facc15}
-video{width:100%;margin-top:15px;border-radius:10px;display:none}
-a#dl{display:none;background:#fff;color:#000;padding:14px;border-radius:10px;margin-top:12px;text-decoration:none;font-weight:bold}
+body{background:#0f172a;color:white;font-family:sans-serif;text-align:center;padding:20px}
+.box{border:2px dashed #22c55e;padding:25px;border-radius:15px;margin:15px 0}
+select,button{width:100%;padding:15px;border-radius:10px;font-size:16px;margin-top:10px;border:none}
+select{background:#1e293b;color:white}
+button{background:#22c55e;color:black;font-weight:bold}
+#msg{color:#facc15;margin-top:15px}
+video{width:100%;margin-top:15px;border-radius:10px}
+a{color:#22c55e;display:block;margin-top:15px;font-weight:bold}
 </style>
 </head>
 <body>
+<h2>Hasham Converter</h2>
+<p>Private - File kabhi server pe nahi jati</p>
 <div class="box">
-<h1>Hasham <span>Converter</span></h1>
-<p>100% Free • Fast • No Watermark • Private - File kabhi server pe nahi jati</p>
-<div class="drop" onclick="document.getElementById('file').click()">
-<div style="font-size:40px">📁</div>
-<b id="fname">Video Select Karo</b><br><small>MP4, MOV, MKV, WebM, AVI</small>
-<input type="file" id="file" accept="video/*,audio/*">
+<input type="file" id="fileInput" accept="video/*,audio/*">
+<p id="fileName">MP4, MOV, MKV, WebM, AVI</p>
 </div>
 <select id="format">
 <option value="mp4">Convert to MP4</option>
 <option value="webm">Convert to WebM</option>
-<option value="mp3">Convert to MP3 (Audio Only)</option>
-<option value="gif">Convert to GIF</option>
+<option value="mp3">Convert to MP3</option>
 </select>
-<button id="btn" onclick="convert()">CONVERT NOW 🚀</button>
-<div id="status">File select karo phir Convert dabao</div>
-<video id="prev" controls></video>
-<a id="dl" download>⬇ DOWNLOAD CONVERTED FILE</a>
-<p style="font-size:12px;margin-top:20px">Made by Hasham ❤️</p>
-</div>
-<script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.0/dist/umd/ffmpeg.js"></script>
-<script>
-let fileEl=document.getElementById('file');
-fileEl.onchange=()=>{let f=fileEl.files[0];document.getElementById('fname').innerText=f.name;document.getElementById('status').innerText='Ready: '+f.name;document.getElementById('prev').src=URL.createObjectURL(f);document.getElementById('prev').style.display='block';}
-async function convert(){
-let f=fileEl.files[0];if(!f){alert('Pehle video select karo');return;}
-let fmt=document.getElementById('format').value;
-let btn=document.getElementById('btn');btn.disabled=true;btn.innerText='Converting... Please Wait...';
-document.getElementById('status').innerText='Loading Converter... 1-2 min lag sakta hai';
-try{
-const {createFFmpeg,fetchFile}=FFmpeg;let ffmpeg=createFFmpeg({log:true});
-await ffmpeg.load();document.getElementById('status').innerText='Converting...';
-let inName='input.'+f.name.split('.').pop();let outName='hasham-converted.'+fmt;
-ffmpeg.FS('writeFile',inName,await fetchFile(f));
-if(fmt==='mp3') await ffmpeg.run('-i',inName,'-vn','-q:a','2',outName);
-else if(fmt==='gif') await ffmpeg.run('-i',inName,'-vf','fps=10,scale=480:-1',outName);
-else if(fmt==='webm') await ffmpeg.run('-i',inName,'-c:v','libvpx-vp9','-c:a','libopus',outName);
-else await ffmpeg.run('-i',inName,'-c:v','libx264','-c:a','aac',outName);
-let data=ffmpeg.FS('readFile',outName);let blob=new Blob([data.buffer],{type:fmt==='mp3'?'audio/mpeg':'video/'+fmt});
-let url=URL.createObjectURL(blob);let dl=document.getElementById('dl');dl.href=url;dl.download=outName;dl.style.display='block';dl.innerText='⬇ DOWNLOAD '+outName.toUpperCase();
-document.getElementById('status').innerText='Ho Gaya! ✅ Download Karo';btn.innerText='CONVERT AGAIN';
-}catch(e){document.getElementById('status').innerText='Error: Dobara try karo, choti file se try karo';console.log(e);}
-btn.disabled=false;
-}
+<button id="btn">Convert</button>
+<p id="msg"></p>
+<video id="preview" controls style="display:none"></video>
+<div id="download"></div>
+
+<script type="module">
+import { FFmpeg } from 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js';
+import { fetchFile, toBlobURL } from 'https://unpkg.com/@ffmpeg/util@0.12.2/dist/esm/index.js';
+
+const ffmpeg = new FFmpeg();
+let loaded = false;
+const msg = document.getElementById('msg');
+
+document.getElementById('fileInput').addEventListener('change', (e)=>{
+  const f = e.target.files[0];
+  if(f) document.getElementById('fileName').textContent = f.name;
+});
+
+document.getElementById('btn').addEventListener('click', async ()=>{
+  const file = document.getElementById('fileInput').files[0];
+  const target = document.getElementById('format').value;
+  if(!file){ msg.textContent = 'Pehle file select karo'; return; }
+  try{
+    msg.textContent = 'Engine load ho raha hai... Please Wait...';
+    document.getElementById('btn').textContent = 'Converting... Please Wait...';
+    if(!loaded){
+      const base = 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm';
+      await ffmpeg.load({
+        coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
+        wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm'),
+      });
+      loaded = true;
+    }
+    msg.textContent = 'Converting... Please Wait...';
+    const inputName = 'input.' + (file.name.split('.').pop() || 'mp4');
+    await ffmpeg.writeFile(inputName, await fetchFile(file));
+    let outName = 'output.' + target;
+    let args = [];
+    if(target === 'mp4') args = ['-i', inputName, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', outName];
+    if(target === 'webm') args = ['-i', inputName, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '30', '-c:a', 'libopus', outName];
+    if(target === 'mp3') args = ['-i', inputName, '-vn', '-c:a', 'libmp3lame', '-q:a', '2', outName];
+    const code = await ffmpeg.exec(args);
+    if(code !== 0) throw new Error('FFmpeg code: ' + code);
+    const data = await ffmpeg.readFile(outName);
+    const blob = new Blob([data.buffer], {type: target==='mp3'?'audio/mpeg':'video/'+target});
+    const url = URL.createObjectURL(blob);
+    document.getElementById('download').innerHTML = `<a href="${url}" download="${outName}">✅ Download ${target.toUpperCase()} - Click Here</a>`;
+    msg.textContent = 'Ho gaya! Neeche se Download karo';
+    if(target !== 'mp3'){
+      const v = document.getElementById('preview');
+      v.src = url; v.style.display = 'block';
+    }
+    await ffmpeg.deleteFile(inputName);
+    await ffmpeg.deleteFile(outName);
+  }catch(e){
+    console.error(e);
+    msg.textContent = 'Error: ' + e.message;
+  }
+  document.getElementById('btn').textContent = 'Convert';
+});
 </script>
-  <script>
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js');
-}
-  </script>
 </body>
 </html>
