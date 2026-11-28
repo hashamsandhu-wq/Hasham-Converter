@@ -53,11 +53,13 @@ document.getElementById('btn').addEventListener('click', async ()=>{
     msg.textContent = 'Engine load ho raha hai... Please Wait...';
     document.getElementById('btn').textContent = 'Converting... Please Wait...';
     if(!loaded){
-      const base = 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm';
-      await ffmpeg.load({
-        coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
-        wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm'),
-      });
+      const baseFFmpeg = 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm';
+const base = 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm';
+await ffmpeg.load({
+  classWorkerURL: await toBlobURL(`${baseFFmpeg}/worker.js`, 'text/javascript'),
+  coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
+  wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm'),
+});
       loaded = true;
     }
     msg.textContent = 'Converting... Please Wait...';
