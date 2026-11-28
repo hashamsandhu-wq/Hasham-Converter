@@ -3,91 +3,129 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Hasham Converter</title>
+<title>Universal Video to MP4 Converter</title>
 <style>
-body{background:#0f172a;color:white;font-family:sans-serif;text-align:center;padding:20px}
-.box{border:2px dashed #22c55e;padding:25px;border-radius:15px;margin:15px 0}
-select,button{width:100%;padding:15px;border-radius:10px;font-size:16px;margin-top:10px;border:none}
-select{background:#1e293b;color:white}
-button{background:#22c55e;color:black;font-weight:bold}
-#msg{color:#facc15;margin-top:15px}
-video{width:100%;margin-top:15px;border-radius:10px}
-a{color:#22c55e;display:block;margin-top:15px;font-weight:bold}
+*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+body{margin:0;background:#0f1115;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.card{width:100%;max-width:520px;background:#171a21;border:1px solid #262b36;border-radius:20px;padding:22px}
+h1{font-size:22px;margin:0 0 6px}
+p{color:#aab0bd;font-size:14px;margin:0 0 16px;line-height:1.5}
+.drop{border:2px dashed #3a4152;border-radius:14px;padding:22px;text-align:center;cursor:pointer;background:#11141a}
+.drop b{color:#fff}
+input{display:none}
+.btn{width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:#22c55e;color:#000;font-weight:800;font-size:16px;cursor:pointer}
+.btn:disabled{background:#333; color:#888; cursor:not-allowed}
+.bar{height:10px;background:#262b36;border-radius:99px;overflow:hidden;margin-top:14px;display:none}
+.bar i{display:block;height:100%;width:0%;background:#22c55e;transition:.3s}
+#status{margin-top:12px;font-size:14px;color:#cbd5e1;white-space:pre-wrap}
+#download{display:none;margin-top:14px;text-align:center}
+#download a{display:inline-block;background:#fff;color:#000;padding:12px 20px;border-radius:10px;font-weight:800;text-decoration:none}
+small{color:#7a8190}
 </style>
 </head>
 <body>
-<h2>Hasham Converter</h2>
-<p>Private - File kabhi server pe nahi jati</p>
-<div class="box">
-<input type="file" id="fileInput" accept="video/*,audio/*">
-<p id="fileName">MP4, MOV, MKV, WebM, AVI</p>
+<div class="card">
+<h1>🎬 Video to MP4 (AVC)</h1>
+<p>Koi bhi video - MP4, MOV, MKV, WEBM, AVI, <b style="color:#fff">AV1</b> - usko MP4 (H.264 + AAC) me convert karein, jo har jagah chale.</p>
+
+<label class="drop" id="dropBox">
+<b id="fileName">📁 File Select Karein</b><br>
+<small>MKV / MOV / WEBM / AVI / AV1 / MP4</small>
+<input type="file" id="fileInput" accept="video/*,.mkv,.mov,.webm,.avi,.mp4,.m4v">
+</label>
+
+<button class="btn" id="convertBtn" disabled>Convert to MP4</button>
+<div class="bar" id="bar"><i id="fill"></i></div>
+<div id="status">Engine pehle se load ho raha hai...</div>
+<div id="download"><a id="dlLink" download="converted.mp4">⬇ Download MP4</a></div>
 </div>
-<select id="format">
-<option value="mp4">Convert to MP4</option>
-<option value="webm">Convert to WebM</option>
-<option value="mp3">Convert to MP3</option>
-</select>
-<button id="btn">Convert</button>
-<p id="msg"></p>
-<video id="preview" controls style="display:none"></video>
-<div id="download"></div>
 
 <script type="module">
-import { FFmpeg } from 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js';
-import { fetchFile, toBlobURL } from 'https://unpkg.com/@ffmpeg/util@0.12.2/dist/esm/index.js';
+import { FFmpeg } from 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/esm/index.js';
+import { fetchFile } from 'https://unpkg.com/@ffmpeg/util@0.12.2/esm/index.js';
 
 const ffmpeg = new FFmpeg();
-let loaded = false;
-const msg = document.getElementById('msg');
+const fileInput = document.getElementById('fileInput');
+const convertBtn = document.getElementById('convertBtn');
+const statusEl = document.getElementById('status');
+const fileNameEl = document.getElementById('fileName');
+const bar = document.getElementById('bar');
+const fill = document.getElementById('fill');
+const dlLink = document.getElementById('dlLink');
+const downloadBox = document.getElementById('download');
 
-document.getElementById('fileInput').addEventListener('change', (e)=>{
-  const f = e.target.files[0];
-  if(f) document.getElementById('fileName').textContent = f.name;
-});
+let selectedFile = null;
+let engineReady = false;
 
-document.getElementById('btn').addEventListener('click', async ()=>{
-  const file = document.getElementById('fileInput').files[0];
-  const target = document.getElementById('format').value;
-  if(!file){ msg.textContent = 'Pehle file select karo'; return; }
+// Engine page khulte hi load karo - Convert pe wait nahi hoga
+async function loadEngine(){
   try{
-    msg.textContent = 'Engine load ho raha hai... Please Wait...';
-    document.getElementById('btn').textContent = 'Converting... Please Wait...';
-    if(!loaded){
-      const baseFFmpeg = 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm';
-const base = 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm';
-await ffmpeg.load({
-  classWorkerURL: await toBlobURL(`${baseFFmpeg}/worker.js`, 'text/javascript'),
-  coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
-  wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm'),
+    statusEl.textContent = 'Engine load ho raha hai... pehli dafa 20-30 sec lag sakte hain';
+    const base = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';
+    await ffmpeg.load({
+      coreURL: base + '/ffmpeg-core.js',
+      wasmURL: base + '/ffmpeg-core.wasm',
+      workerURL: base + '/ffmpeg-core.worker.js',
+    });
+    engineReady = true;
+    statusEl.textContent = '✅ Engine Ready Hai. Ab file select karein.';
+    if(selectedFile) convertBtn.disabled = false;
+  }catch(e){
+    statusEl.textContent = '❌ Engine load nahi hua. Page refresh karke dobara try karein.\n' + e.message;
+  }
+}
+loadEngine();
+
+ffmpeg.on('progress', ({progress})=>{
+  const p = Math.round(progress*100);
+  fill.style.width = p + '%';
+  statusEl.textContent = 'Converting... ' + p + '%\nAV1 wali file me thora zyada time lag sakta hai, band mat karein.';
 });
-      loaded = true;
-    }
-    msg.textContent = 'Converting... Please Wait...';
-    const inputName = 'input.' + (file.name.split('.').pop() || 'mp4');
-    await ffmpeg.writeFile(inputName, await fetchFile(file));
-    let outName = 'output.' + target;
-    let args = [];
-    if(target === 'mp4') args = ['-i', inputName, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', outName];
-    if(target === 'webm') args = ['-i', inputName, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '30', '-c:a', 'libopus', outName];
-    if(target === 'mp3') args = ['-i', inputName, '-vn', '-c:a', 'libmp3lame', '-q:a', '2', outName];
-    const code = await ffmpeg.exec(args);
-    if(code !== 0) throw new Error('FFmpeg code: ' + code);
+
+fileInput.addEventListener('change', ()=>{
+  selectedFile = fileInput.files[0];
+  if(!selectedFile) return;
+  fileNameEl.textContent = '✅ ' + selectedFile.name + ' (' + (selectedFile.size/1024/1024).toFixed(1) + ' MB)';
+  downloadBox.style.display='none';
+  if(engineReady) convertBtn.disabled = false;
+  else statusEl.textContent = 'File select ho gayi. Engine load hone ka wait karein...';
+});
+
+convertBtn.addEventListener('click', async ()=>{
+  if(!selectedFile || !engineReady) return;
+  convertBtn.disabled = true;
+  bar.style.display='block';
+  fill.style.width='0%';
+  statusEl.textContent = 'Converting shuru...';
+  try{
+    const ext = selectedFile.name.split('.').pop().toLowerCase();
+    const inName = 'input.' + ext;
+    const outName = 'output.mp4';
+    await ffmpeg.writeFile(inName, await fetchFile(selectedFile));
+    // AV1 ya koi bhi format -> H.264 AVC + AAC
+    await ffmpeg.exec([
+      '-i', inName,
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '23',
+      '-c:a', 'aac',
+      '-b:a', '128k',
+      '-movflags', '+faststart',
+      '-y', outName
+    ]);
     const data = await ffmpeg.readFile(outName);
-    const blob = new Blob([data.buffer], {type: target==='mp3'?'audio/mpeg':'video/'+target});
+    const blob = new Blob([data.buffer], {type:'video/mp4'});
     const url = URL.createObjectURL(blob);
-    document.getElementById('download').innerHTML = `<a href="${url}" download="${outName}">✅ Download ${target.toUpperCase()} - Click Here</a>`;
-    msg.textContent = 'Ho gaya! Neeche se Download karo';
-    if(target !== 'mp3'){
-      const v = document.getElementById('preview');
-      v.src = url; v.style.display = 'block';
-    }
-    await ffmpeg.deleteFile(inputName);
+    dlLink.href = url;
+    dlLink.download = selectedFile.name.replace(/\.[^/.]+$/,'') + '_converted.mp4';
+    downloadBox.style.display='block';
+    statusEl.textContent = '✅ Ho gaya! Download dabao.';
+    await ffmpeg.deleteFile(inName);
     await ffmpeg.deleteFile(outName);
   }catch(e){
-    console.error(e);
-    msg.textContent = 'Error: ' + e.message;
+    statusEl.textContent = '❌ Error: ' + e.message;
   }
-  document.getElementById('btn').textContent = 'Convert';
+  convertBtn.disabled = false;
 });
 </script>
 </body>
